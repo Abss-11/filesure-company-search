@@ -110,3 +110,8 @@ There are no automated UI tests; the page is checked by hand.
   but a much larger set would need server-side search.
 - A refresh returns the list to the first 25 results.
 - Very short queries match many companies.
+
+## Links
+
+- Live: https://filesure-company-search-liart.vercel.app
+- Repo: https://github.com/Abss-11/filesure-company-search
