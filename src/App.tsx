@@ -10,6 +10,8 @@ import { buildIndex, search, type IndexedCompany } from './search/search.ts';
 import { similarCompanies } from './search/similar.ts';
 import { MAX_QUERY_CHARS, queryProblem } from './search/limits.ts';
 import { suggestName } from './search/suggest.ts';
+import { looksLikeCin, searchNotice } from './search/notice.ts';
+import { compactCin } from './search/normalize.ts';
 import { useUrlState, type UrlState } from './useUrlState.ts';
 
 const unique = (values: string[]) => [...new Set(values)].sort();
@@ -115,9 +117,14 @@ export default function App() {
 
   // Why is the list empty: do the filters hide matches, or did the search find none?
   const searched = !problem && results.length === 0 && deferredQuery.trim() !== '';
-  const unfiltered = searched && index ? search(index, deferredQuery).length : 0;
+  const matches = useMemo(
+    () => (index && !problem ? search(index, deferredQuery) : []),
+    [index, problem, deferredQuery],
+  );
+  const notice = searchNotice(deferredQuery, matches, results);
+  const unfiltered = searched ? matches.length : 0;
   const suggestion = searched && index && unfiltered === 0 ? suggestName(index, deferredQuery) : null;
-  const selected = companies.find((c) => c.company_number === values.cin);
+  const selected = companies.find((c) => c.company_number === compactCin(values.cin));
 
   const removeFilters = () => {
     update({ state: '', status: '', from: '', to: '' });
@@ -268,16 +275,21 @@ export default function App() {
                   </p>
                 ) : unfiltered > 0 ? (
                   <p>
-                    Your search has {unfiltered} {unfiltered === 1 ? 'match' : 'matches'} outside these filters.{' '}
+                    Your search has {unfiltered} {matches.some((m) => m.exact) ? '' : 'close '}{unfiltered === 1 ? 'match' : 'matches'} outside these filters.{' '}
                     <button type="button" className="link" onClick={removeFilters}>Remove filters</button>
                   </p>
                 ) : (
-                  <p>Check the spelling, try part of the name, or check the 21-character CIN.</p>
+                  <p>
+                    {looksLikeCin(deferredQuery)
+                      ? 'No company in this sample has this CIN. Check all 21 characters.'
+                      : 'Check the spelling, or try part of the name.'}
+                  </p>
                 )}
                 <button type="button" onClick={resetAll}>Clear all</button>
               </div>
             ) : (
               <>
+                {notice && <p className="warning notice" role="status">{notice}</p>}
                 <div className="columns" aria-hidden="true">
                   <span>Company and CIN</span>
                   <div><span>State</span><span>Incorporated</span><span>Paid-up capital</span><span>Status</span></div>
@@ -308,6 +320,8 @@ export default function App() {
               <CompanyDetail
                 key={values.cin}
                 company={selected}
+                cin={values.cin}
+                total={companies.length}
                 similar={selected ? similarCompanies(companies, selected) : []}
                 onOpen={openDetail}
                 onClose={closeDetail}

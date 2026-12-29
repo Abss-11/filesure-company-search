@@ -1,7 +1,7 @@
 import { formatDate } from '../format/date.ts';
 import { highlightCin, highlightName } from '../format/highlight.ts';
 import { formatInr } from '../format/inr.ts';
-import type { SearchResult } from '../search/search.ts';
+import { Tier, type SearchResult } from '../search/search.ts';
 import { Marked } from './Marked.tsx';
 import { StatusChip } from './StatusChip.tsx';
 
@@ -12,11 +12,18 @@ interface Props {
   query: string;
 }
 
-export function CompanyCard({ result: { company, exact, field }, sameName, onOpen, query }: Props) {
+export function CompanyCard({ result: { company, exact, field, tier }, sameName, onOpen, query }: Props) {
   return (
     <li className={exact ? 'row exact' : 'row'}>
       <div className="identity">
-        {exact && <span className="badge">Exact match</span>}
+        {exact && (
+          <span className={field === 'old_name' ? 'badge former' : 'badge'}>
+            {field === 'old_name' ? 'Exact former-name match' : 'Exact match'}
+          </span>
+        )}
+        {field === 'cin' && tier === Tier.Fuzzy && (
+          <span className="badge close">Close CIN match, not what you typed</span>
+        )}
         <h2>
           {/* The button is stretched over the whole row in CSS. */}
           <button type="button" className="open" onClick={() => onOpen(company.company_number)}>

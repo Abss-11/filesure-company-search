@@ -10,9 +10,11 @@ interface Props {
   similar: Company[];
   onOpen: (cin: string) => void;
   onClose: () => void;
+  cin: string; // as asked for in the URL
+  total: number;
 }
 
-export function CompanyDetail({ company, similar, onOpen, onClose }: Props) {
+export function CompanyDetail({ company, similar, onOpen, onClose, cin, total }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
 
   // A layout effect, so that close() runs while the dialog is still in the page.
@@ -35,7 +37,14 @@ export function CompanyDetail({ company, similar, onOpen, onClose }: Props) {
       <div className="detail-body">
         <button type="button" onClick={onClose}>← Back to results</button>
         {!company ? (
-          <h2 id="detail-title">Company not found</h2>
+          <>
+            <h2 id="detail-title">Company not found</h2>
+            <p>
+              No company with CIN “{cin.length > 30 ? `${cin.slice(0, 30)}…` : cin}” is in this sample of{' '}
+              {total} made-up companies.
+            </p>
+            <p>Check the CIN, or go back and search by name.</p>
+          </>
         ) : (
           <>
             <h2 id="detail-title">{company.name}</h2>
@@ -57,7 +66,8 @@ export function CompanyDetail({ company, similar, onOpen, onClose }: Props) {
             </dl>
             {similar.length > 0 && (
               <section className="similar" aria-labelledby="similar-title">
-                <h3 id="similar-title">Similar companies in {company.state}</h3>
+                <h3 id="similar-title">Similar companies</h3>
+                <p className="note">Same state, similar paid-up capital ({company.state})</p>
                 <ul>
                   {similar.map((c) => (
                     <li key={c.company_number}>
