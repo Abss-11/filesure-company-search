@@ -1,17 +1,12 @@
 import type { Company } from '../types.ts';
 
-/** Figures for the whole dataset; filters do not change them. */
+/** One quiet line about the whole dataset; filters do not change it. */
 export function Stats({ companies }: { companies: Company[] }) {
-  const items = [
-    ['Total companies', companies.length],
-    ['Active', companies.filter((c) => c.status === 'Active').length],
-    ['States', new Set(companies.map((c) => c.state)).size],
-  ] as const;
+  const active = companies.filter((c) => c.status === 'Active').length;
+  const states = new Set(companies.map((c) => c.state)).size;
   return (
-    <dl className="stats">
-      {items.map(([label, value]) => (
-        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
-      ))}
-    </dl>
+    <p className="stats">
+      {companies.length} sample companies · {active} active · {states} states
+    </p>
   );
 }

@@ -7,7 +7,14 @@ A search page over 600 made-up Indian companies.
 - Tolerates misspellings, extra spaces, punctuation, `Ltd`/`Limited` and `Pvt`/`Private`.
 - Filters by state, status and incorporation year range.
 - Sorts by relevance (default), paid-up capital, incorporation date or name.
-- Shows a detail view with every CSV field.
+- Shows a detail view with every CSV field, a Copy CIN button and up to 5 companies from the
+  same state, nearest in paid-up capital.
+- Renders results incrementally: 25 at first, then 25 more with "Show more".
+- Suggests "did you mean" when a misspelling is too large for search, and says when filters
+  are hiding matches.
+- Notes when several companies share a name, and shows totals for the dataset.
+- Explains searches it cannot run: over 100 characters or 12 words, or no English letters
+  or digits.
 - Keeps search, filters, sort and the open company in the URL, so refresh, Back and links work.
 
 ## Data note: no turnover
@@ -45,6 +52,7 @@ do not depend on React, so they are tested directly.
 | `src/search/distance.ts` | Edit distance, with a swap of two letters counted as one |
 | `src/search/search.ts` | Index, matching and ranking |
 | `src/search/filters.ts`, `sort.ts`, `query.ts` | Filtering, sorting and the combined call |
+| `src/search/suggest.ts`, `similar.ts`, `limits.ts` | Did-you-mean, similar companies and query limits; none affects ranking |
 | `src/format/` | Indian money format, dates and match highlighting (display only) |
 | `src/useUrlState.ts` | State kept in the URL, and history behaviour |
 | `src/App.tsx`, `src/components/` | Page, cards, filters and detail view |
@@ -88,13 +96,14 @@ Rules:
 Many companies share a name, so cards always show the CIN.
 
 ## Testing
-`npm test` runs 24 tests with Node's built-in runner: exact, suffix, typo, former-name and
+`npm test` runs 27 tests with Node's built-in runner: exact, suffix, typo, former-name and
 CIN matching, filter combinations, boundary years, sort stability, money formatting,
-empty results, and searches against the real CSV.
+empty results, suggestions, similar companies, and searches against the real CSV.
 
 There are no automated UI tests; the page is checked by hand.
 
 ## Limits
-- The whole CSV is downloaded and all matching cards are rendered. This suits 600 rows;
-  a much larger set would need pagination and server-side search.
+- The whole CSV is downloaded and searched in the browser. Only the rows shown are rendered,
+  but a much larger set would need server-side search.
+- A refresh returns the list to the first 25 results.
 - Very short queries match many companies.

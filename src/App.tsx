@@ -8,16 +8,19 @@ import { parseCompanies } from './data/parseCsv.ts';
 import { queryCompanies } from './search/query.ts';
 import { buildIndex, search, type IndexedCompany } from './search/search.ts';
 import { similarCompanies } from './search/similar.ts';
+import { MAX_QUERY_CHARS, queryProblem } from './search/limits.ts';
 import { suggestName } from './search/suggest.ts';
 import { useUrlState, type UrlState } from './useUrlState.ts';
 
 const unique = (values: string[]) => [...new Set(values)].sort();
 
+const PAGE = 25; // results added at a time
+
 const EXAMPLES = [
-  { label: 'Company name', query: 'Bluepeak Chemicals Private Limited' },
-  { label: 'Name with a typo', query: 'Zephyrs Logistics' },
-  { label: 'CIN', query: 'U91543WB1991PTC100411' },
-  { label: 'Former name', query: 'Everline Foods Pvt Ltd' },
+  { label: 'a name', query: 'Bluepeak Chemicals' },
+  { label: 'a misspelt name', query: 'Zephyrs Logistics' },
+  { label: 'a CIN', query: 'U91543WB1991PTC100411' },
+  { label: 'a former name', query: 'Everline Foods Pvt Ltd' },
 ];
 
 export default function App() {
@@ -61,9 +64,11 @@ export default function App() {
   const sortOption = SORT_OPTIONS.find((o) => o.value === values.sort);
   const { state, status, from, to } = applied;
 
+  const problem = queryProblem(deferredQuery);
+
   const results = useMemo(
     () =>
-      index
+      index && !problem
         ? queryCompanies(
             index,
             deferredQuery,
@@ -76,15 +81,40 @@ export default function App() {
             sortOption?.sort,
           )
         : [],
-    [index, deferredQuery, state, status, from, to, sortOption],
+    [index, problem, deferredQuery, state, status, from, to, sortOption],
   );
+
+  // Show a page at a time. A new search, filter or sort starts from the first page;
+  // opening and closing a company keeps the list as it was.
+  const viewKey = JSON.stringify([deferredQuery, state, status, from, to, values.sort]);
+  const [more, setMore] = useState({ key: '', limit: PAGE });
+  const limit = more.key === viewKey ? more.limit : PAGE;
+  const list = useRef<HTMLUListElement>(null);
+  const focusAt = useRef<number | null>(null);
+
+  const showMore = () => {
+    focusAt.current = limit; // first of the new rows
+    setMore({ key: viewKey, limit: limit + PAGE });
+  };
+
+  useEffect(() => {
+    if (focusAt.current === null) return;
+    list.current?.querySelectorAll<HTMLButtonElement>('.open')[focusAt.current]?.focus({ preventScroll: true });
+    focusAt.current = null;
+  }, [limit]);
+
+  const nameCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of companies) counts.set(c.name, (counts.get(c.name) ?? 0) + 1);
+    return counts;
+  }, [companies]);
 
   const filterCount = [state, status, from, to].filter(Boolean).length;
   const anythingSet = values.q !== '' || filterCount > 0 || Boolean(sortOption?.value);
   const reversed = from !== '' && to !== '' && Number(from) > Number(to);
 
   // Why is the list empty: do the filters hide matches, or did the search find none?
-  const searched = results.length === 0 && deferredQuery.trim() !== '';
+  const searched = !problem && results.length === 0 && deferredQuery.trim() !== '';
   const unfiltered = searched && index ? search(index, deferredQuery).length : 0;
   const suggestion = searched && index && unfiltered === 0 ? suggestName(index, deferredQuery) : null;
   const selected = companies.find((c) => c.company_number === values.cin);
@@ -108,21 +138,25 @@ export default function App() {
 
   return (
     <>
-      <header className="hero">
+      <header className="masthead">
         <div className="wrap">
           <h1>Company search</h1>
-          <p>Search by company name or CIN. Small spelling mistakes and Ltd/Limited are handled.</p>
+          <p>Find a company by its name, former name or CIN.</p>
         </div>
       </header>
+
       <main className="wrap">
         <div className="search" role="search">
           <input
             ref={input}
             type="text"
+            inputMode="search"
+            enterKeyHint="search"
             value={values.q}
             onChange={(e) => type(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} // closes a phone keyboard
             placeholder="Company name or CIN"
-            aria-label="Search by company name or CIN"
+            aria-label="Search by company name, former name or CIN"
             autoComplete="off"
             spellCheck={false}
           />
@@ -131,24 +165,31 @@ export default function App() {
           )}
         </div>
 
-        <ul className="examples" aria-label="Example searches">
-          {EXAMPLES.map((example) => (
-            <li key={example.query}>
-              <button type="button" onClick={() => update({ q: example.query })}>
-                <span>{example.label}</span> {example.query}
+        {!values.q && (
+          <p className="examples">
+            Try an example:{' '}
+            {EXAMPLES.map((example) => (
+              <button
+                type="button"
+                key={example.query}
+                title={example.query}
+                aria-label={`Search ${example.label}: ${example.query}`}
+                onClick={() => update({ q: example.query })}
+              >
+                {example.label}
               </button>
-            </li>
-          ))}
-        </ul>
+            ))}
+          </p>
+        )}
 
         {error ? (
-          <p className="message" role="alert">Could not load companies: {error}</p>
+          <p className="message" role="alert">
+            The company list could not be loaded. Refresh the page to try again. ({error})
+          </p>
         ) : !index ? (
           <p className="message">Loading companies…</p>
         ) : (
           <>
-            <Stats companies={companies} />
-
             <button
               type="button"
               className="filter-toggle"
@@ -163,40 +204,59 @@ export default function App() {
             </div>
             {reversed && (
               <p className="warning" role="alert">
-                “From” year is later than “To” year, so nothing can match.
+                The “from” year is later than the “to” year. Change one of them to see results.
               </p>
             )}
 
-            <ActiveChips
-              values={applied}
-              onRemove={(patch) => {
-                update(patch);
-                count.current?.focus(); // the pressed chip disappears
-              }}
-            />
+            {anythingSet && (
+              <div className="active-row">
+                <ActiveChips
+                  values={applied}
+                  onRemove={(patch) => {
+                    update(patch);
+                    count.current?.focus(); // the pressed chip disappears
+                  }}
+                />
+                <button type="button" className="link" onClick={resetAll}>Clear all</button>
+              </div>
+            )}
 
             <div className="toolbar">
               <p ref={count} tabIndex={-1} className="count" aria-live="polite">
                 {results.length} {results.length === 1 ? 'company' : 'companies'}
               </p>
               <label className="sort">
-                Sort
+                Sort by
                 <select value={sortOption?.value ?? ''} onChange={(e) => update({ sort: e.target.value })}>
                   {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
               </label>
-              {anythingSet && <button type="button" onClick={resetAll}>Clear all</button>}
             </div>
 
-            {results.length === 0 ? (
+            {problem === 'too-long' ? (
               <div className="message">
-                <p>No companies match your search and filters.</p>
+                <h2>That search is too long</h2>
+                <p>
+                  Use up to {MAX_QUERY_CHARS} characters: one company name, part of a name, or a
+                  21-character CIN.
+                </p>
+                <button type="button" onClick={clearSearch}>Clear search</button>
+              </div>
+            ) : problem === 'no-letters' ? (
+              <div className="message">
+                <h2>Type a name or CIN</h2>
+                <p>Names in this list are written in English letters and numbers.</p>
+                <button type="button" onClick={clearSearch}>Clear search</button>
+              </div>
+            ) : results.length === 0 ? (
+              <div className="message">
+                <h2>No companies found</h2>
                 {suggestion ? (
                   <p>
                     Did you mean{' '}
                     <button
                       type="button"
-                      className="suggestion"
+                      className="link"
                       onClick={() => {
                         update({ q: suggestion });
                         count.current?.focus();
@@ -209,19 +269,39 @@ export default function App() {
                 ) : unfiltered > 0 ? (
                   <p>
                     Your search has {unfiltered} {unfiltered === 1 ? 'match' : 'matches'} outside these filters.{' '}
-                    <button type="button" onClick={removeFilters}>Remove filters</button>
+                    <button type="button" className="link" onClick={removeFilters}>Remove filters</button>
                   </p>
                 ) : (
-                  <p>Check the spelling, or remove a filter.</p>
+                  <p>Check the spelling, try part of the name, or check the 21-character CIN.</p>
                 )}
                 <button type="button" onClick={resetAll}>Clear all</button>
               </div>
             ) : (
-              <ul className="results">
-                {results.map((r) => (
-                  <CompanyCard key={r.company.company_number} result={r} onOpen={openDetail} query={deferredQuery} />
-                ))}
-              </ul>
+              <>
+                <div className="columns" aria-hidden="true">
+                  <span>Company and CIN</span>
+                  <div><span>State</span><span>Incorporated</span><span>Paid-up capital</span><span>Status</span></div>
+                </div>
+                <ul className="results" ref={list}>
+                  {results.slice(0, limit).map((r) => (
+                    <CompanyCard
+                      key={r.company.company_number}
+                      result={r}
+                      sameName={(nameCounts.get(r.company.name) ?? 1) - 1}
+                      onOpen={openDetail}
+                      query={deferredQuery}
+                    />
+                  ))}
+                </ul>
+                {results.length > limit && (
+                  <div className="more">
+                    <p>Showing {limit} of {results.length}</p>
+                    <button type="button" onClick={showMore}>
+                      Show {Math.min(PAGE, results.length - limit)} more
+                    </button>
+                  </div>
+                )}
+              </>
             )}
 
             {values.cin && (
@@ -233,17 +313,15 @@ export default function App() {
                 onClose={closeDetail}
               />
             )}
+            <Stats companies={companies} />
           </>
         )}
+      </main>
 
-      <footer>
-        <p>Sample data: 600 made-up Indian companies.</p>
-        <p>
-          The supplied CSV has no turnover field, so results can be sorted by paid-up capital,
-          incorporation date or name, but not by turnover.
-        </p>
+      <footer className="wrap">
+        <p>Demonstration with sample data. All companies listed here are made up.</p>
+        <p>Turnover and industry are not available in this data.</p>
       </footer>
-    </main>
     </>
   );
 }

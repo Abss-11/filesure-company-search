@@ -39,19 +39,21 @@ export function CompanyDetail({ company, similar, onOpen, onClose }: Props) {
         ) : (
           <>
             <h2 id="detail-title">{company.name}</h2>
-            {company.old_name && <p className="former">formerly {company.old_name}</p>}
+            {company.old_name && <p className="note">formerly {company.old_name}</p>}
+            <p className="detail-status"><StatusChip status={company.status} /></p>
+            <div className="cin-box">
+              <span className="caption">CIN</span>
+              <span className="mono">{company.company_number}</span>
+              <CopyButton text={company.company_number} label="Copy CIN" />
+            </div>
             <dl>
-              <div>
-                <dt>CIN</dt>
-                <dd className="mono">{company.company_number}</dd>
-                <dd><CopyButton text={company.company_number} label="Copy CIN" /></dd>
-              </div>
-              <div><dt>Name</dt><dd>{company.name}</dd></div>
-              <div><dt>Former name</dt><dd>{company.old_name || 'None'}</dd></div>
               <div><dt>State</dt><dd>{company.state}</dd></div>
-              <div><dt>Status</dt><dd><StatusChip status={company.status} /></dd></div>
               <div><dt>Incorporated</dt><dd>{formatDate(company.incorporated)}</dd></div>
-              <div><dt>Paid-up capital</dt><dd>{formatInr(company.paid_up_capital_inr)}</dd></div>
+              <div>
+                <dt>Paid-up capital</dt>
+                <dd>{formatInr(company.paid_up_capital_inr)}</dd>
+                <dd className="caption">Rs {company.paid_up_capital_inr.toLocaleString('en-IN')}</dd>
+              </div>
             </dl>
             {similar.length > 0 && (
               <section className="similar" aria-labelledby="similar-title">
