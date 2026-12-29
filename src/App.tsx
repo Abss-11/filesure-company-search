@@ -1,4 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { ActiveChips } from './components/ActiveChips.tsx';
 import { CompanyCard } from './components/CompanyCard.tsx';
 import { CompanyDetail } from './components/CompanyDetail.tsx';
 import { Filters, SORT_OPTIONS, type Choices } from './components/Controls.tsx';
@@ -91,95 +92,106 @@ export default function App() {
   };
 
   return (
-    <main>
-      <header>
-        <h1>Company search</h1>
-        <p>Search by company name or CIN. Small spelling mistakes and Ltd/Limited are handled.</p>
+    <>
+      <header className="hero">
+        <div className="wrap">
+          <h1>Company search</h1>
+          <p>Search by company name or CIN. Small spelling mistakes and Ltd/Limited are handled.</p>
+        </div>
       </header>
-      <div className="search" role="search">
-        <input
-          ref={input}
-          type="text"
-          value={values.q}
-          onChange={(e) => type(e.target.value)}
-          placeholder="Company name or CIN"
-          aria-label="Search by company name or CIN"
-          autoComplete="off"
-          spellCheck={false}
-        />
-        {values.q && (
-          <button type="button" onClick={clearSearch} aria-label="Clear search">Clear</button>
-        )}
-      </div>
+      <main className="wrap">
+        <div className="search" role="search">
+          <input
+            ref={input}
+            type="text"
+            value={values.q}
+            onChange={(e) => type(e.target.value)}
+            placeholder="Company name or CIN"
+            aria-label="Search by company name or CIN"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          {values.q && (
+            <button type="button" onClick={clearSearch} aria-label="Clear search">Clear</button>
+          )}
+        </div>
 
-      <ul className="examples" aria-label="Example searches">
-        {EXAMPLES.map((example) => (
-          <li key={example.query}>
-            <button type="button" onClick={() => update({ q: example.query })}>
-              <span>{example.label}</span> {example.query}
+        <ul className="examples" aria-label="Example searches">
+          {EXAMPLES.map((example) => (
+            <li key={example.query}>
+              <button type="button" onClick={() => update({ q: example.query })}>
+                <span>{example.label}</span> {example.query}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {error ? (
+          <p className="message" role="alert">Could not load companies: {error}</p>
+        ) : !index ? (
+          <p className="message">Loading companies…</p>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="filter-toggle"
+              aria-expanded={filtersOpen}
+              aria-controls="filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              Filters{filterCount > 0 && ` (${filterCount})`}
             </button>
-          </li>
-        ))}
-      </ul>
-
-      {error ? (
-        <p className="message" role="alert">Could not load companies: {error}</p>
-      ) : !index ? (
-        <p className="message">Loading companies…</p>
-      ) : (
-        <>
-          <button
-            type="button"
-            className="filter-toggle"
-            aria-expanded={filtersOpen}
-            aria-controls="filters"
-            onClick={() => setFiltersOpen(!filtersOpen)}
-          >
-            Filters{filterCount > 0 && ` (${filterCount})`}
-          </button>
-          <div id="filters" className={filtersOpen ? 'filters is-open' : 'filters'}>
-            <Filters values={applied} choices={choices} onChange={update} />
-          </div>
-          {reversed && (
-            <p className="warning" role="alert">
-              “From” year is later than “To” year, so nothing can match.
-            </p>
-          )}
-
-          <div className="toolbar">
-            <p ref={count} tabIndex={-1} className="count" aria-live="polite">
-              {results.length} {results.length === 1 ? 'company' : 'companies'}
-            </p>
-            <label className="sort">
-              Sort
-              <select value={sortOption?.value ?? ''} onChange={(e) => update({ sort: e.target.value })}>
-                {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-            </label>
-            {anythingSet && <button type="button" onClick={resetAll}>Clear all</button>}
-          </div>
-
-          {results.length === 0 ? (
-            <div className="message">
-              <p>No companies match your search and filters.</p>
-              <p>Check the spelling, or remove a filter.</p>
-              <button type="button" onClick={resetAll}>Clear all</button>
+            <div id="filters" className={filtersOpen ? 'filters is-open' : 'filters'}>
+              <Filters values={applied} choices={choices} onChange={update} />
             </div>
-          ) : (
-            <ul className="results">
-              {results.map((r) => (
-                <CompanyCard key={r.company.company_number} result={r} onOpen={openDetail} />
-              ))}
-            </ul>
-          )}
+            {reversed && (
+              <p className="warning" role="alert">
+                “From” year is later than “To” year, so nothing can match.
+              </p>
+            )}
 
-          {values.cin && (
-            <CompanyDetail
-              key={values.cin}
-              company={index.find((i) => i.company.company_number === values.cin)?.company}
-              onClose={closeDetail}
+            <ActiveChips
+              values={applied}
+              onRemove={(patch) => {
+                update(patch);
+                count.current?.focus(); // the pressed chip disappears
+              }}
             />
-          )}
+
+            <div className="toolbar">
+              <p ref={count} tabIndex={-1} className="count" aria-live="polite">
+                {results.length} {results.length === 1 ? 'company' : 'companies'}
+              </p>
+              <label className="sort">
+                Sort
+                <select value={sortOption?.value ?? ''} onChange={(e) => update({ sort: e.target.value })}>
+                  {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                </select>
+              </label>
+              {anythingSet && <button type="button" onClick={resetAll}>Clear all</button>}
+            </div>
+
+            {results.length === 0 ? (
+              <div className="message">
+                <p>No companies match your search and filters.</p>
+                <p>Check the spelling, or remove a filter.</p>
+                <button type="button" onClick={resetAll}>Clear all</button>
+              </div>
+            ) : (
+              <ul className="results">
+                {results.map((r) => (
+                  <CompanyCard key={r.company.company_number} result={r} onOpen={openDetail} query={deferredQuery} />
+                ))}
+              </ul>
+            )}
+
+            {values.cin && (
+              <CompanyDetail
+                key={values.cin}
+                company={index.find((i) => i.company.company_number === values.cin)?.company}
+                onClose={closeDetail}
+              />
+            )}
         </>
       )}
 
@@ -191,5 +203,6 @@ export default function App() {
         </p>
       </footer>
     </main>
+    </>
   );
 }

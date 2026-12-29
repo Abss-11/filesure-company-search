@@ -45,7 +45,7 @@ do not depend on React, so they are tested directly.
 | `src/search/distance.ts` | Edit distance, with a swap of two letters counted as one |
 | `src/search/search.ts` | Index, matching and ranking |
 | `src/search/filters.ts`, `sort.ts`, `query.ts` | Filtering, sorting and the combined call |
-| `src/format/` | Indian money format and dates |
+| `src/format/` | Indian money format, dates and match highlighting (display only) |
 | `src/useUrlState.ts` | State kept in the URL, and history behaviour |
 | `src/App.tsx`, `src/components/` | Page, cards, filters and detail view |
 

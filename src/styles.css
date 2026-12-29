@@ -12,7 +12,7 @@
 * { box-sizing: border-box; }
 html { scroll-padding-top: 4.5rem; } /* keeps focus out from under the search bar */
 body { margin: 0; }
-main { max-width: 68rem; margin: 0 auto; padding: 1rem; }
+.wrap { max-width: 68rem; margin: 0 auto; padding: 1rem; }
 h1 { font-size: 1.5rem; line-height: 1.25; margin: 0.25rem 0 0.35rem; }
 header p { margin: 0 0 0.75rem; color: var(--muted); line-height: 1.5; }
 .examples { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.25rem 0 0.75rem; padding: 0; }
@@ -54,7 +54,7 @@ dt { font-size: 0.75rem; color: var(--muted); }
 dd { margin: 0; font-size: 0.95rem; }
 
 @media (min-width: 640px) {
-  main { padding: 1.5rem; }
+  .wrap { padding: 1.5rem; }
   .results { grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); }
 }
 
@@ -95,3 +95,31 @@ html:has(dialog[open]) { overflow: hidden; }
   .detail { left: auto; width: 26rem; }
   .detail-body { padding: 1.5rem; }
 }
+
+/* Header band */
+.hero { background: linear-gradient(135deg, #172554, #1d4ed8); color: #fff; }
+.hero .wrap { padding-top: 1.5rem; padding-bottom: 1.25rem; }
+.hero h1 { font-size: 1.75rem; letter-spacing: -0.02em; margin: 0 0 0.4rem; }
+.hero p { margin: 0; color: #e0e7ff; max-width: 38rem; }
+
+/* Cards */
+.results { gap: 1rem; }
+.card { padding: 1.15rem; border-radius: 14px; box-shadow: 0 1px 3px rgb(15 23 42 / 8%); }
+.card h2 { font-size: 1.125rem; line-height: 1.35; letter-spacing: -0.01em; }
+.card .cin { margin: 0.35rem 0 0.9rem; }
+.card dl { gap: 0.75rem; border-top: 1px solid var(--line); padding-top: 0.85rem; }
+.card dd { font-weight: 500; }
+.tags { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.6rem; }
+.tags .badge { margin: 0; }
+.badge, .status { display: inline-block; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; line-height: 1.4; }
+.status { background: #eceef2; color: #374151; }
+.status-active { background: #dcfce7; color: #14532d; }
+.status-amalgamated { background: #ede9fe; color: #4c1d95; }
+.status-strike-off { background: #fee2e2; color: #7f1d1d; }
+.status-under-liquidation { background: #fef3c7; color: #713f12; }
+mark { background: #fde68a; color: inherit; border-radius: 2px; }
+
+/* Active filter chips */
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0 0; padding: 0; }
+.chips button { min-height: 36px; padding: 0 0.8rem; border-radius: 999px; font-size: 0.875rem; background: var(--accent-soft); border-color: var(--accent); }
+.chips span { margin-left: 0.25rem; font-size: 1.1rem; }

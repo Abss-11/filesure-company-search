@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { formatDate } from '../format/date.ts';
 import { formatInr } from '../format/inr.ts';
 import type { Company } from '../types.ts';
+import { StatusChip } from './StatusChip.tsx';
 
 interface Props {
   company: Company | undefined; // undefined when the link has an unknown CIN
@@ -41,7 +42,7 @@ export function CompanyDetail({ company, onClose }: Props) {
               <div><dt>Name</dt><dd>{company.name}</dd></div>
               <div><dt>Former name</dt><dd>{company.old_name || 'None'}</dd></div>
               <div><dt>State</dt><dd>{company.state}</dd></div>
-              <div><dt>Status</dt><dd>{company.status}</dd></div>
+              <div><dt>Status</dt><dd><StatusChip status={company.status} /></dd></div>
               <div><dt>Incorporated</dt><dd>{formatDate(company.incorporated)}</dd></div>
               <div><dt>Paid-up capital</dt><dd>{formatInr(company.paid_up_capital_inr)}</dd></div>
             </dl>
