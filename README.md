@@ -15,6 +15,7 @@ A search page over 600 made-up Indian companies.
 - Notes when several companies share a name, and shows totals for the dataset.
 - Warns when nothing matches exactly, with a stronger warning for a mistyped or partial CIN,
   and labels former-name exact matches separately.
+- Starts searching from 2 characters; blank input shows the full list.
 - Explains searches it cannot run: over 100 characters or 12 words, or no English letters
   or digits.
 - Keeps search, filters, sort and the open company in the URL, so refresh, Back and links work.
@@ -98,7 +99,7 @@ Rules:
 Many companies share a name, so cards always show the CIN.
 
 ## Testing
-`npm test` runs 34 tests with Node's built-in runner: exact, suffix, typo, former-name and
+`npm test` runs 37 tests with Node's built-in runner: exact, suffix, typo, former-name and
 CIN matching, warnings for near-miss CINs, filter combinations, boundary years, sort stability, money formatting,
 empty results, suggestions, similar companies, and searches against the real CSV.
 

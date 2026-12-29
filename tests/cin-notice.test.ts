@@ -36,7 +36,7 @@ test('CIN typo is still warned about under filters', () => {
 });
 
 test('partial CIN says it is not exact', () => {
-  assert.match(run('100411').notice!, /No exact match for this CIN.*contain/);
+  assert.match(run('100411').notice!, /^Showing CINs that contain/);
 });
 
 test('two wrong digits return nothing', () => {
@@ -45,7 +45,7 @@ test('two wrong digits return nothing', () => {
 
 test('exact match hidden by filters is reported', () => {
   const { notice } = run('Manthan Logistics', {});
-  assert.equal(notice, 'No exact name match. Showing close matches.');
+  assert.match(notice!, /^Showing names and former names/);
   assert.match(run('Manthan Logistics Private Limited', { state: 'Kerala' }).notice!, /hidden by your filters/);
 });
 

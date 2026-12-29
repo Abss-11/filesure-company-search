@@ -120,3 +120,21 @@ html:has(dialog[open]) { overflow: hidden; }
   .columns { display: grid; grid-template-columns: minmax(0, 1fr) 31rem; gap: 1.5rem; padding: 0 1rem 0.35rem; font-size: 0.75rem; color: var(--muted); }
   .columns div { display: grid; }
 }
+
+/* Project label, hints and help */
+.brand { font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.masthead p.brand { margin: 0 0 0.25rem; color: var(--accent); }
+.masthead p.disclaimer { margin-top: 0.5rem; font-size: 0.8125rem; }
+.hint { margin: 0 0 0.25rem; font-size: 0.8125rem; color: var(--muted); }
+.help { margin-bottom: 0.75rem; font-size: 0.875rem; color: var(--muted); }
+.help summary { padding: 0.35rem 0; color: var(--accent); cursor: pointer; }
+.help summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.help p, .help ul { margin: 0.25rem 0; }
+.help ul { padding-left: 1.2rem; }
+
+/* Keep the footer at the bottom of short pages */
+#root { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+#root > main { flex: 1 0 auto; width: 100%; }
+#root > footer { width: 100%; }
+
+@media (max-width: 359px) { input::placeholder { font-size: 0.9375rem; } } /* fits narrow phones */

@@ -8,7 +8,7 @@ import { parseCompanies } from './data/parseCsv.ts';
 import { queryCompanies } from './search/query.ts';
 import { buildIndex, search, type IndexedCompany } from './search/search.ts';
 import { similarCompanies } from './search/similar.ts';
-import { MAX_QUERY_CHARS, queryProblem } from './search/limits.ts';
+import { MAX_QUERY_CHARS, MIN_QUERY_CHARS, queryProblem } from './search/limits.ts';
 import { suggestName } from './search/suggest.ts';
 import { looksLikeCin, searchNotice } from './search/notice.ts';
 import { compactCin } from './search/normalize.ts';
@@ -68,12 +68,16 @@ export default function App() {
 
   const problem = queryProblem(deferredQuery);
 
+  // A single character is not searched yet: the full list stays, with a hint.
+  const searchText = problem === 'too-short' ? '' : deferredQuery;
+  const blocked = problem === 'too-long' || problem === 'no-letters';
+
   const results = useMemo(
     () =>
-      index && !problem
+      index && !blocked
         ? queryCompanies(
             index,
-            deferredQuery,
+            searchText,
             {
               state,
               status,
@@ -83,12 +87,12 @@ export default function App() {
             sortOption?.sort,
           )
         : [],
-    [index, problem, deferredQuery, state, status, from, to, sortOption],
+    [index, blocked, searchText, state, status, from, to, sortOption],
   );
 
   // Show a page at a time. A new search, filter or sort starts from the first page;
   // opening and closing a company keeps the list as it was.
-  const viewKey = JSON.stringify([deferredQuery, state, status, from, to, values.sort]);
+  const viewKey = JSON.stringify([searchText, state, status, from, to, values.sort]);
   const [more, setMore] = useState({ key: '', limit: PAGE });
   const limit = more.key === viewKey ? more.limit : PAGE;
   const list = useRef<HTMLUListElement>(null);
@@ -112,18 +116,18 @@ export default function App() {
   }, [companies]);
 
   const filterCount = [state, status, from, to].filter(Boolean).length;
-  const anythingSet = values.q !== '' || filterCount > 0 || Boolean(sortOption?.value);
+  const anythingSet = values.q.trim() !== '' || filterCount > 0 || Boolean(sortOption?.value);
   const reversed = from !== '' && to !== '' && Number(from) > Number(to);
 
   // Why is the list empty: do the filters hide matches, or did the search find none?
-  const searched = !problem && results.length === 0 && deferredQuery.trim() !== '';
+  const searched = !blocked && !reversed && results.length === 0 && searchText.trim() !== '';
   const matches = useMemo(
-    () => (index && !problem ? search(index, deferredQuery) : []),
-    [index, problem, deferredQuery],
+    () => (index && !blocked ? search(index, searchText) : []),
+    [index, blocked, searchText],
   );
-  const notice = searchNotice(deferredQuery, matches, results);
+  const notice = searchNotice(searchText, matches, results);
   const unfiltered = searched ? matches.length : 0;
-  const suggestion = searched && index && unfiltered === 0 ? suggestName(index, deferredQuery) : null;
+  const suggestion = searched && index && unfiltered === 0 ? suggestName(index, searchText) : null;
   const selected = companies.find((c) => c.company_number === compactCin(values.cin));
 
   const removeFilters = () => {
@@ -147,8 +151,12 @@ export default function App() {
     <>
       <header className="masthead">
         <div className="wrap">
+          <p className="brand">FileSure internship project</p>
           <h1>Company search</h1>
           <p>Find a company by its name, former name or CIN.</p>
+          <p className="disclaimer">
+            Sample data: all companies are made up. Not an official FileSure service or record.
+          </p>
         </div>
       </header>
 
@@ -162,7 +170,7 @@ export default function App() {
             value={values.q}
             onChange={(e) => type(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} // closes a phone keyboard
-            placeholder="Company name or CIN"
+            placeholder="Name, former name or CIN"
             aria-label="Search by company name, former name or CIN"
             autoComplete="off"
             spellCheck={false}
@@ -172,7 +180,26 @@ export default function App() {
           )}
         </div>
 
-        {!values.q && (
+        <p className="hint" role="status">
+          {problem === 'too-short'
+            ? `Type at least ${MIN_QUERY_CHARS} characters to search.`
+            : 'Results update as you type.'}
+        </p>
+        <details className="help">
+          <summary>What are CIN and status?</summary>
+          <p>
+            CIN (Corporate Identification Number) is a company’s 21-character registration number.
+            Use it to tell apart companies with the same name.
+          </p>
+          <ul>
+            <li><strong>Active:</strong> on the register and able to operate.</li>
+            <li><strong>Strike Off:</strong> removed from the register.</li>
+            <li><strong>Amalgamated:</strong> merged into another company.</li>
+            <li><strong>Under Liquidation:</strong> being wound up.</li>
+          </ul>
+        </details>
+
+        {!values.q.trim() && (
           <p className="examples">
             Try an example:{' '}
             {EXAMPLES.map((example) => (
@@ -209,12 +236,6 @@ export default function App() {
             <div id="filters" className={filtersOpen ? 'filters is-open' : 'filters'}>
               <Filters values={applied} choices={choices} onChange={update} />
             </div>
-            {reversed && (
-              <p className="warning" role="alert">
-                The “from” year is later than the “to” year. Change one of them to see results.
-              </p>
-            )}
-
             {anythingSet && (
               <div className="active-row">
                 <ActiveChips
@@ -255,6 +276,20 @@ export default function App() {
                 <p>Names in this list are written in English letters and numbers.</p>
                 <button type="button" onClick={clearSearch}>Clear search</button>
               </div>
+            ) : results.length === 0 && reversed ? (
+              <div className="message">
+                <h2>The year range is the wrong way round</h2>
+                <p>“From” is {from} but “to” is {to}, so no company can match.</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    update({ from: to, to: from });
+                    count.current?.focus();
+                  }}
+                >
+                  Swap years
+                </button>
+              </div>
             ) : results.length === 0 ? (
               <div className="message">
                 <h2>No companies found</h2>
@@ -280,7 +315,7 @@ export default function App() {
                   </p>
                 ) : (
                   <p>
-                    {looksLikeCin(deferredQuery)
+                    {looksLikeCin(searchText)
                       ? 'No company in this sample has this CIN. Check all 21 characters.'
                       : 'Check the spelling, or try part of the name.'}
                   </p>
@@ -301,7 +336,7 @@ export default function App() {
                       result={r}
                       sameName={(nameCounts.get(r.company.name) ?? 1) - 1}
                       onOpen={openDetail}
-                      query={deferredQuery}
+                      query={searchText}
                     />
                   ))}
                 </ul>
@@ -333,7 +368,7 @@ export default function App() {
       </main>
 
       <footer className="wrap">
-        <p>Demonstration with sample data. All companies listed here are made up.</p>
+        <p>FileSure internship project with sample data. All companies listed here are made up.</p>
         <p>Turnover and industry are not available in this data.</p>
       </footer>
     </>
