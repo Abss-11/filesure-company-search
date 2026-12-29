@@ -54,16 +54,21 @@ export function useUrlState() {
 
   const openDetail = useCallback((cin: string) => {
     endBurst();
-    write({ cin }, 'push', { detail: true });
+    // How many entries to go back to reach the results. 0 means we cannot
+    // go back there, because the page was opened on a detail link.
+    const depth = Number(window.history.state?.detail ?? 0);
+    const next = !read().cin ? 1 : depth ? depth + 1 : 0;
+    write({ cin }, 'push', { detail: next });
     setValues(read());
   }, [endBurst]);
 
-  /** Goes back if we opened the detail, so Back does not reopen it afterwards. */
+  /** Returns to the results, skipping any similar companies opened on the way. */
   const closeDetail = useCallback(() => {
     if (closing.current) return;
-    if (window.history.state?.detail) {
+    const depth = Number(window.history.state?.detail ?? 0);
+    if (depth) {
       closing.current = true;
-      window.history.back();
+      window.history.go(-depth);
     } else {
       write({ cin: '' }, 'replace'); // the page was opened on a detail link
       setValues(read());

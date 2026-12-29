@@ -2,10 +2,13 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActiveChips } from './components/ActiveChips.tsx';
 import { CompanyCard } from './components/CompanyCard.tsx';
 import { CompanyDetail } from './components/CompanyDetail.tsx';
+import { Stats } from './components/Stats.tsx';
 import { Filters, SORT_OPTIONS, type Choices } from './components/Controls.tsx';
 import { parseCompanies } from './data/parseCsv.ts';
 import { queryCompanies } from './search/query.ts';
-import { buildIndex, type IndexedCompany } from './search/search.ts';
+import { buildIndex, search, type IndexedCompany } from './search/search.ts';
+import { similarCompanies } from './search/similar.ts';
+import { suggestName } from './search/suggest.ts';
 import { useUrlState, type UrlState } from './useUrlState.ts';
 
 const unique = (values: string[]) => [...new Set(values)].sort();
@@ -36,14 +39,15 @@ export default function App() {
       .catch((e: Error) => setError(e.message));
   }, []);
 
+  const companies = useMemo(() => index?.map((item) => item.company) ?? [], [index]);
+
   const choices = useMemo<Choices>(() => {
-    const companies = index?.map((item) => item.company) ?? [];
     return {
       states: unique(companies.map((c) => c.state)),
       statuses: unique(companies.map((c) => c.status)),
       years: unique(companies.map((c) => c.incorporated.slice(0, 4))),
     };
-  }, [index]);
+  }, [companies]);
 
   // Ignore values typed into the URL that are not real choices.
   const valid = (value: string, options: string[]) => (options.includes(value) ? value : '');
@@ -78,6 +82,17 @@ export default function App() {
   const filterCount = [state, status, from, to].filter(Boolean).length;
   const anythingSet = values.q !== '' || filterCount > 0 || Boolean(sortOption?.value);
   const reversed = from !== '' && to !== '' && Number(from) > Number(to);
+
+  // Why is the list empty: do the filters hide matches, or did the search find none?
+  const searched = results.length === 0 && deferredQuery.trim() !== '';
+  const unfiltered = searched && index ? search(index, deferredQuery).length : 0;
+  const suggestion = searched && index && unfiltered === 0 ? suggestName(index, deferredQuery) : null;
+  const selected = companies.find((c) => c.company_number === values.cin);
+
+  const removeFilters = () => {
+    update({ state: '', status: '', from: '', to: '' });
+    count.current?.focus();
+  };
 
   const clearSearch = () => {
     update({ q: '' });
@@ -132,6 +147,8 @@ export default function App() {
           <p className="message">Loading companies…</p>
         ) : (
           <>
+            <Stats companies={companies} />
+
             <button
               type="button"
               className="filter-toggle"
@@ -174,7 +191,29 @@ export default function App() {
             {results.length === 0 ? (
               <div className="message">
                 <p>No companies match your search and filters.</p>
-                <p>Check the spelling, or remove a filter.</p>
+                {suggestion ? (
+                  <p>
+                    Did you mean{' '}
+                    <button
+                      type="button"
+                      className="suggestion"
+                      onClick={() => {
+                        update({ q: suggestion });
+                        count.current?.focus();
+                      }}
+                    >
+                      {suggestion}
+                    </button>
+                    ?
+                  </p>
+                ) : unfiltered > 0 ? (
+                  <p>
+                    Your search has {unfiltered} {unfiltered === 1 ? 'match' : 'matches'} outside these filters.{' '}
+                    <button type="button" onClick={removeFilters}>Remove filters</button>
+                  </p>
+                ) : (
+                  <p>Check the spelling, or remove a filter.</p>
+                )}
                 <button type="button" onClick={resetAll}>Clear all</button>
               </div>
             ) : (
@@ -188,12 +227,14 @@ export default function App() {
             {values.cin && (
               <CompanyDetail
                 key={values.cin}
-                company={index.find((i) => i.company.company_number === values.cin)?.company}
+                company={selected}
+                similar={selected ? similarCompanies(companies, selected) : []}
+                onOpen={openDetail}
                 onClose={closeDetail}
               />
             )}
-        </>
-      )}
+          </>
+        )}
 
       <footer>
         <p>Sample data: 600 made-up Indian companies.</p>
